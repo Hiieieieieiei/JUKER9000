@@ -1,0 +1,145 @@
+-- SETTINGS
+local delay = 1.8
+local interval = 0.1
+local color = Color3.new(0, 0, 0)
+
+-- SERVICES
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local StarterGui = game:GetService("StarterGui")
+local player = Players.LocalPlayer
+
+-- "Made by AsianDude" Notification
+pcall(function()
+	StarterGui:SetCore("SendNotification", {
+		Title = "idk what",
+		Text = "Made by AsianDude",
+		Duration = 5
+	})
+end)
+
+-- VARIABLES
+local character = player.Character or player.CharacterAdded:Wait()
+local ghost = nil
+local history = {}
+local tracking = false
+local conn1, conn2
+
+-- GHOST CREATION
+local function makeGhost(char)
+	local ghostModel = Instance.new("Model")
+	ghostModel.Name = "GhostFollower"
+	for _, part in ipairs(char:GetChildren()) do
+		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+			local clone = Instance.new("Part")
+			clone.Name = "Ghost_" .. part.Name
+			clone.Size = part.Size
+			clone.Anchored = true
+			clone.CanCollide = false
+			clone.Transparency = 1
+			clone.Material = Enum.Material.ForceField
+			clone.Color = color
+			clone.CFrame = part.CFrame
+			clone.Parent = ghostModel
+		end
+	end
+	ghostModel.Parent = workspace
+	return ghostModel
+end
+
+-- TRACKING
+local function startTracking()
+	history = {}
+	ghost = makeGhost(character)
+	tracking = true
+
+	conn1 = RunService.Heartbeat:Connect(function()
+		local frame = {}
+		for _, part in ipairs(character:GetChildren()) do
+			if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" then
+				frame[part.Name] = part.CFrame
+			end
+		end
+		table.insert(history, frame)
+		if #history > delay / interval then
+			table.remove(history, 1)
+		end
+	end)
+
+	conn2 = RunService.Heartbeat:Connect(function()
+		if #history > 0 then
+			local data = history[1]
+			for _, ghostPart in ipairs(ghost:GetChildren()) do
+				if ghostPart:IsA("BasePart") then
+					local realName = ghostPart.Name:sub(7)
+					if data[realName] then
+						ghostPart.CFrame = data[realName]
+					end
+				end
+			end
+		end
+	end)
+end
+
+local function stopTracking()
+	if conn1 then conn1:Disconnect() end
+	if conn2 then conn2:Disconnect() end
+	if ghost then ghost:Destroy() end
+	tracking = false
+end
+
+-- RESPAWN
+player.CharacterAdded:Connect(function(char)
+	character = char
+	repeat task.wait() until char:FindFirstChild("HumanoidRootPart")
+	if tracking then
+		stopTracking()
+		startTracking()
+	end
+end)
+
+-- GUI
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.Name = "Juker 9000"
+gui.ResetOnSpawn = false
+
+local mainFrame = Instance.new("Frame")
+mainFrame.Size = UDim2.new(0, 260, 0, 120)
+mainFrame.Position = UDim2.new(0.5, -130, 1, -150)
+mainFrame.BackgroundColor3 = Color3.new(0, 0, 0)
+mainFrame.BorderColor3 = Color3.new(1, 0, 0)
+mainFrame.BorderSizePixel = 1
+mainFrame.Active = true
+mainFrame.Draggable = true
+mainFrame.Parent = gui
+
+local title = Instance.new("TextLabel")
+title.Size = UDim2.new(1, 0, 0, 30)
+title.BackgroundTransparency = 1
+title.Text = "Juker 9000"
+title.TextColor3 = Color3.new(1, 0, 0)
+title.TextScaled = true
+title.Font = Enum.Font.SourceSans
+title.Parent = mainFrame
+
+local button = Instance.new("TextButton")
+button.Size = UDim2.new(1, -20, 0, 50)
+button.Position = UDim2.new(0, 10, 0, 50)
+button.BackgroundColor3 = Color3.new(0, 0, 0)
+button.BorderColor3 = Color3.new(1, 0, 0)
+button.BorderSizePixel = 1
+button.Text = "Jukes Pls"
+button.TextColor3 = Color3.new(1, 0, 0)
+button.TextScaled = true
+button.Font = Enum.Font.SourceSans
+button.Parent = mainFrame
+
+button.MouseButton1Click:Connect(function()
+	if tracking then
+		stopTracking()
+		button.Text = "Jukes Pls"
+	else
+		startTracking()
+		button.Text = "No Jukes"
+	end
+end)
